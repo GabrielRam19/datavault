@@ -3,6 +3,8 @@ import { Box, Text, useColorModeValue } from '@chakra-ui/react';
 
 interface VirtualizedTableProps {
     data: any[];
+    /** Columnas a mostrar y el título de cada una. Sin esto se muestran todas. */
+    columnLabels?: Record<string, string>;
 }
 
 /**
@@ -10,7 +12,7 @@ interface VirtualizedTableProps {
  * @param param0 Props que incluyen los datos a mostrar.
  * @returns Componente de tabla virtualizada.
  */
-export const VirtualizedTable = ({ data }: VirtualizedTableProps) => {
+export const VirtualizedTable = ({ data, columnLabels }: VirtualizedTableProps) => {
     // Colores
     const headerBg = useColorModeValue('gray.100', 'gray.700');
     const rowBg = useColorModeValue('white', 'gray.800');
@@ -28,8 +30,8 @@ export const VirtualizedTable = ({ data }: VirtualizedTableProps) => {
     }
 
     // 2. Configuración de columnas
-    const columns = Object.keys(data[0]).filter(k => k !== "");
-    const COLUMN_WIDTH = 150; 
+    const columns = columnLabels ? Object.keys(columnLabels) : Object.keys(data[0]).filter(k => k !== "");
+    const COLUMN_WIDTH = 170; 
     const totalWidth = columns.length * COLUMN_WIDTH;
 
     // 3. Renderizador de Fila (Row)
@@ -61,7 +63,7 @@ export const VirtualizedTable = ({ data }: VirtualizedTableProps) => {
                         borderColor="transparent" 
                     >
                         <Text fontSize="sm" color={textColor}>
-                            {typeof row[col] === 'object' 
+                            {row[col] !== null && typeof row[col] === 'object'
                                 ? JSON.stringify(row[col]) 
                                 : String(row[col] ?? '')}
                         </Text>
@@ -83,54 +85,48 @@ export const VirtualizedTable = ({ data }: VirtualizedTableProps) => {
             display="flex"
             flexDirection="column"
         >
-            {/* --- HEADER (Fijo arriba) --- */}
-            <Box 
-                display="flex" 
-                bg={headerBg} 
-                borderBottom="2px solid" 
-                borderColor={borderColor}
-                overflowX="auto"
-                overflowY="hidden"
-                width="100%"
-                flexShrink={0}
-                css={{
-                    '&::-webkit-scrollbar': { display: 'none' } 
-                }}
-            >
-                <Box display="flex" minWidth={`${totalWidth}px`}> 
-                    {columns.map((col) => (
-                        <Box
-                            key={col}
-                            w={`${COLUMN_WIDTH}px`}
-                            minW={`${COLUMN_WIDTH}px`}
-                            p={3}
-                            fontWeight="bold"
-                            fontSize="xs"
-                            textTransform="uppercase"
-                            color="gray.500"
-                            borderRight="1px solid"
-                            borderColor={borderColor}
-                        >
-                            {col}
-                        </Box>
-                    ))}
+            {/* Encabezado y filas comparten el scroll horizontal para que no se desalineen */}
+            <Box flex="1" minH={0} overflowX="auto" overflowY="hidden">
+                <Box minW={`${totalWidth}px`} h="100%" display="flex" flexDirection="column">
+                    {/* --- HEADER (Fijo arriba) --- */}
+                    <Box display="flex" bg={headerBg} borderBottom="2px solid" borderColor={borderColor} flexShrink={0}>
+                        {columns.map((col) => (
+                            <Box
+                                key={col}
+                                w={`${COLUMN_WIDTH}px`}
+                                minW={`${COLUMN_WIDTH}px`}
+                                p={3}
+                                fontWeight="bold"
+                                fontSize="xs"
+                                color="gray.500"
+                                borderRight="1px solid"
+                                borderColor={borderColor}
+                                overflow="hidden"
+                                whiteSpace="nowrap"
+                                textOverflow="ellipsis"
+                                title={columnLabels?.[col] ?? col}
+                            >
+                                {columnLabels?.[col] ?? col}
+                            </Box>
+                        ))}
+                    </Box>
+
+                    {/* --- BODY (Virtualizado con react-virtuoso) --- */}
+                    <Box flex="1" minH={0}>
+                        <Virtuoso
+                            style={{ height: '100%', width: '100%' }}
+                            totalCount={data.length}
+                            itemContent={rowContent}
+                            overscan={20}
+                        />
+                    </Box>
                 </Box>
             </Box>
 
-            {/* --- BODY (Virtualizado con react-virtuoso) --- */}
-            <Box flex="1" w="100%">
-                <Virtuoso
-                    style={{ height: '100%', width: '100%' }}
-                    totalCount={data.length}
-                    itemContent={rowContent}
-                    overscan={20}
-                />
-            </Box>
-            
             {/* Footer */}
             <Box p={1} bg={headerBg} borderTopWidth="1px" textAlign="right" flexShrink={0}>
                 <Text fontSize="xs" color="gray.500" mr={2}>
-                    {data.length.toLocaleString()} filas (Motor: Virtuoso)
+                    {data.length.toLocaleString()} filas
                 </Text>
             </Box>
         </Box>

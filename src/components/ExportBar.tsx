@@ -2,11 +2,14 @@ import React from 'react';
 import { HStack, Button, useToast } from '@chakra-ui/react';
 import { Download, Image as ImageIcon } from 'lucide-react';
 import * as htmlToImage from 'html-to-image';
+import { downloadCSV, toCSV } from '../utils/csv';
 
 interface ExportBarProps {
     data: any[];
     chartRef: React.RefObject<HTMLDivElement | null>;
     fileName: string;
+    /** Columnas a exportar y el título de cada una. */
+    columnLabels?: Record<string, string>;
 }
 
 /**
@@ -14,30 +17,15 @@ interface ExportBarProps {
  * @param param0 Props que incluyen los datos, referencia al contenedor del gráfico y el nombre del archivo.
  * @returns Componente de la barra de exportación.
  */
-export const ExportBar = ({ data, chartRef, fileName }: ExportBarProps) => {
+export const ExportBar = ({ data, chartRef, fileName, columnLabels }: ExportBarProps) => {
     const toast = useToast();
+    const baseName = fileName.replace(/\.[^.]+$/, '');
 
     // 1. Lógica para descargar CSV
-    const downloadCSV = () => {
+    const handleDownloadCSV = () => {
         if (!data || data.length === 0) return;
 
-        const headers = Object.keys(data[0]);
-
-        const csvContent = [
-            headers.join(','),
-            ...data.map(row => headers.map(fieldName => 
-                JSON.stringify(row[fieldName] ?? '')
-            ).join(','))
-        ].join('\n');
-
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.setAttribute('download', `reporte_${fileName}_${Date.now()}.csv`);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        downloadCSV(toCSV(data, columnLabels), `reporte_${baseName}_${Date.now()}.csv`);
 
         toast({ title: "CSV Descargado", status: "success", duration: 2000 });
     };
@@ -54,7 +42,7 @@ export const ExportBar = ({ data, chartRef, fileName }: ExportBarProps) => {
             });
             
             const link = document.createElement('a');
-            link.download = `grafica_${fileName}_${Date.now()}.png`;
+            link.download = `grafica_${baseName}_${Date.now()}.png`;
             link.href = dataUrl;
             link.click();
             toast({ title: "Imagen Guardada", status: "success", duration: 2000 });
@@ -69,7 +57,7 @@ export const ExportBar = ({ data, chartRef, fileName }: ExportBarProps) => {
             <Button 
                 leftIcon={<Download size={16}/>} 
                 size="sm" 
-                onClick={downloadCSV}
+                onClick={handleDownloadCSV}
                 isDisabled={!data.length}
             >
                 Exportar CSV

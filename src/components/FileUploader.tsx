@@ -1,11 +1,13 @@
 import { useCallback } from 'react';
 import { useDropzone } from 'react-dropzone';
-import { Box, Text, VStack, Icon, useColorModeValue } from '@chakra-ui/react';
+import { Box, Text, VStack, Icon, Spinner, useColorModeValue } from '@chakra-ui/react';
 import { UploadCloud, FileType } from 'lucide-react';
 
 interface FileUploaderProps {
     onFileSelected: (file: File) => void;
     isDisabled?: boolean;
+    /** Texto del estado actual, p. ej. «Leyendo ventas.csv…». */
+    status?: string | null;
 }
 
 /**
@@ -13,7 +15,7 @@ interface FileUploaderProps {
  * @param param0 Props que incluyen la función para manejar el archivo seleccionado y si el componente está deshabilitado.
  * @returns Componente de subida de archivos.
  */
-export const FileUploader = ({ onFileSelected, isDisabled }: FileUploaderProps) => {
+export const FileUploader = ({ onFileSelected, isDisabled, status }: FileUploaderProps) => {
     const onDrop = useCallback((acceptedFiles: File[]) => {
         if (acceptedFiles.length > 0) {
             onFileSelected(acceptedFiles[0]);
@@ -52,12 +54,14 @@ export const FileUploader = ({ onFileSelected, isDisabled }: FileUploaderProps) 
         >
             <input {...getInputProps()} />
             <VStack spacing={3}>
-                <Icon as={isDragActive ? FileType : UploadCloud} w={10} h={10} color={isDragActive ? activeColor : 'gray.400'} />
-                <Text fontWeight="bold" color="gray.500">
-                    {isDragActive ? "¡Suelta el archivo aquí!" : "Arrastra un CSV, Parquet, XLS, XLSX o JSON aquí"}
+                {status
+                    ? <Spinner w={10} h={10} color={activeColor} />
+                    : <Icon as={isDragActive ? FileType : UploadCloud} w={10} h={10} color={isDragActive ? activeColor : 'gray.400'} />}
+                <Text fontWeight="bold" color="gray.500" aria-live="polite">
+                    {status ?? (isDragActive ? "¡Suelta el archivo aquí!" : "Arrastra un CSV, Parquet, XLS, XLSX o JSON aquí")}
                 </Text>
                 <Text fontSize="xs" color="gray.400">
-                    Procesamiento local (Zero-Privacy Risk)
+                    Tus datos no salen de tu computadora
                 </Text>
             </VStack>
         </Box>

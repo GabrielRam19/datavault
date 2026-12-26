@@ -28,6 +28,7 @@ import {
   Badge
 } from '@chakra-ui/react';
 import { XCircle, FileText } from 'lucide-react';
+import { LIMITS } from '../core/query/aggregate';
 
 interface UserManualProps {
   isOpen: boolean;
@@ -96,7 +97,11 @@ export const UserManual = ({ isOpen, onClose }: UserManualProps) => {
                             </ListItem>
                             <ListItem display="flex" alignItems="center">
                                 <ListIcon as={FileText} color="green.500" />
-                                <b>JSON (.json):</b> Archivos planos o arrays de objetos. Se aplanan automáticamente.
+                                <b>JSON (.json):</b> Un objeto o una lista de objetos. Los datos anidados se separan en columnas, por ejemplo <i>cliente.nombre</i>.
+                            </ListItem>
+                            <ListItem display="flex" alignItems="center">
+                                <ListIcon as={FileText} color="green.500" />
+                                <b>Parquet (.parquet):</b> Conserva los tipos de datos originales.
                             </ListItem>
                         </List>
 
@@ -135,6 +140,10 @@ export const UserManual = ({ isOpen, onClose }: UserManualProps) => {
                                 <Tr><Td><Badge colorScheme="orange">Área</Badge></Td><Td>Volumen acumulado en el tiempo.</Td></Tr>
                             </Tbody>
                         </Table>
+                        <Text fontSize="sm" mt={3}>
+                            Las barras muestran los {LIMITS.bar} valores más altos y el pastel los {LIMITS.pie} más grandes, con el resto en «Otros».
+                            Las líneas y las áreas siguen el orden del eje X. Si algo no cabe en la gráfica, verás un aviso.
+                        </Text>
                     </AccordionPanel>
                 </AccordionItem>
 

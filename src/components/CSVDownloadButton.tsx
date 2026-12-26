@@ -1,6 +1,6 @@
 import { Button, useToast } from '@chakra-ui/react';
 import { Download } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import { downloadCSV, toCSV } from '../utils/csv';
 
 interface CSVDownloadButtonProps {
     data: any[];
@@ -23,15 +23,7 @@ export const CSVDownloadButton = ({ data, fileName = 'consulta_sql', isDisabled 
                 return;
             }
 
-            // 1. Convertir JSON a Hoja de Cálculo
-            const worksheet = XLSX.utils.json_to_sheet(data);
-
-            // 2. Crear un Libro de Trabajo (Workbook)
-            const workbook = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(workbook, worksheet, "Resultados");
-
-            // 3. Generar archivo y descargar
-            XLSX.writeFile(workbook, `${fileName}_${Date.now()}.csv`);
+            downloadCSV(toCSV(data), `${fileName}_${Date.now()}.csv`);
 
             toast({ title: "Descarga iniciada", status: "success", duration: 2000 });
 

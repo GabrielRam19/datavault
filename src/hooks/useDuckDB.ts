@@ -7,11 +7,10 @@ type PendingQuery = {
 
 /**
  * Custom hook para interactuar con DuckDB en un Web Worker.
- * @returns { isReady: boolean, isLoading: boolean, error: string | null, runQuery: (sql: string) => Promise<any[]>, uploadFile: (file: File) => Promise<any[]> }
+ * @returns { isReady: boolean, error: string | null, runQuery: (sql: string) => Promise<any[]>, uploadFile: (file: File) => Promise<any[]> }
  */
 export const useDuckDB = () => {
   const [isReady, setIsReady] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const workerRef = useRef<Worker | null>(null);
@@ -30,11 +29,9 @@ export const useDuckDB = () => {
 
       if (type === "INIT_DONE") {
         setIsReady(true);
-        setIsLoading(false);
       } else if (type === "ERROR") {
         if (id === "init") {
           setError(payload);
-          setIsLoading(false);
         } else {
           const promise = queriesRef.current.get(id);
           if (promise) {
@@ -51,6 +48,9 @@ export const useDuckDB = () => {
       }
     };
 
+    // El propio worker no pudo arrancar (sin conexión, script bloqueado…)
+    worker.onerror = () => setError("No se pudo iniciar el motor de datos.");
+
     worker.postMessage({ type: "INIT", id: "init" });
 
     return () => {
@@ -65,7 +65,7 @@ export const useDuckDB = () => {
    */
   const runQuery = (sql: string): Promise<any[]> => {
     return new Promise((resolve, reject) => {
-      if (!workerRef.current || !isReady) return reject("DB not ready");
+      if (!workerRef.current || !isReady) return reject(new Error("El motor de datos todavía no está listo."));
 
       const id = crypto.randomUUID();
       queriesRef.current.set(id, { resolve, reject });
@@ -75,13 +75,13 @@ export const useDuckDB = () => {
   };
 
   /**
-   * Función para subir un archivo CSV a DuckDB.
-   * @param file Archivo CSV a subir.
+   * Función para registrar un archivo CSV o Parquet en DuckDB.
+   * @param file Archivo a registrar.
    * @returns Metadatos de las columnas del archivo subido.
    */
   const uploadFile = (file: File): Promise<any[]> => {
     return new Promise((resolve, reject) => {
-      if (!workerRef.current || !isReady) return reject("DB not ready");
+      if (!workerRef.current || !isReady) return reject(new Error("El motor de datos todavía no está listo."));
 
       const id = crypto.randomUUID();
       queriesRef.current.set(id, { resolve, reject });
@@ -90,5 +90,5 @@ export const useDuckDB = () => {
     });
   };
 
-  return { isReady, isLoading, error, runQuery, uploadFile };
+  return { isReady, error, runQuery, uploadFile };
 };

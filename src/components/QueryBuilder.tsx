@@ -1,80 +1,50 @@
 import { useState } from 'react';
 import { Box, Select, HStack, Button, FormControl, FormLabel, VStack } from '@chakra-ui/react';
-import type { ChartType } from './DataChart';
+import {
+    AGGREGATIONS, isAdditive, isNumeric, needsMetric,
+    type AggregateRequest, type Aggregation, type ChartType, type Column
+} from '../core/query/aggregate';
 
-interface Column {
-    name: string;
-    type: string;
-}
+export type BuilderSelection = Omit<AggregateRequest, 'fileName'>;
 
 interface QueryBuilderProps {
-    fileName: string;
     columns: Column[];
-    onRunQuery: (sql: string) => void;
-    onChartTypeChange: (type: ChartType) => void;
+    onCalculate: (selection: BuilderSelection) => void;
     isLoading?: boolean;
 }
 
 /**
  * Función que renderiza un constructor de queries para análisis de datos.
- * @param param0 Props que incluyen el nombre del archivo, columnas, funciones para ejecutar la query y cambiar el tipo de gráfico, y estado de carga.
+ * @param param0 Props que incluyen las columnas del archivo, la función que recibe la selección y el estado de carga.
  * @returns Componente del constructor de queries.
  */
-export const QueryBuilder = ({ fileName, columns, onRunQuery, onChartTypeChange, isLoading }: QueryBuilderProps) => {
-    const [dimension, setDimension] = useState('');
+export const QueryBuilder = ({ columns, onCalculate, isLoading }: QueryBuilderProps) => {
+    const [dimensionName, setDimensionName] = useState('');
     const [metric, setMetric] = useState('');
-    const [agg, setAgg] = useState('SUM');
-    const [limit] = useState('20');
+    const [agg, setAgg] = useState<Aggregation>('SUM');
     const [chartType, setChartType] = useState<ChartType>('bar');
 
-    const numericCols = columns.filter(c => 
-        ['BIGINT', 'DOUBLE', 'INTEGER', 'DECIMAL', 'HUGEINT'].some(t => c.type.includes(t))
-    );
-    const dimCols = columns; 
+    // Los valores únicos se pueden contar en cualquier columna; el resto necesita números.
+    const metricColsFor = (operation: Aggregation) =>
+        operation === 'COUNT_DISTINCT' ? columns : columns.filter(c => isNumeric(c.type));
+    const metricCols = metricColsFor(agg);
 
-    /**
-     * Función para generar y ejecutar la query SQL basada en las selecciones del usuario.
-     * @returns void
-     */
-    const handleGenerate = () => {
-        if (!dimension || !metric) return;
-        
-        onChartTypeChange(chartType);
+    const dimension = columns.find(c => c.name === dimensionName);
+    const isComplete = !!dimension && (!needsMetric(agg) || !!metric);
 
-        // --- LÓGICA DE SQL AVANZADA ---
-        let expression = '';
+    const handleAggChange = (next: Aggregation) => {
+        setAgg(next);
+        if (!metricColsFor(next).some(c => c.name === metric)) setMetric('');
+    };
 
-        switch (agg) {
-            case 'COUNT_DISTINCT':
-                expression = `COUNT(DISTINCT "${metric}")`;
-                break;
-            case 'MEDIAN':
-                // DuckDB tiene función nativa MEDIAN
-                expression = `MEDIAN("${metric}")`;
-                break;
-            case 'STDDEV':
-                // Desviación estándar poblacional
-                expression = `STDDEV("${metric}")`;
-                break;
-            case 'VARIANCE':
-                expression = `VARIANCE("${metric}")`;
-                break;
-            default:
-                // SUM, AVG, MIN, MAX, COUNT normal
-                expression = `${agg}("${metric}")`;
-        }
+    const handleChartTypeChange = (next: ChartType) => {
+        setChartType(next);
+        if (next === 'pie' && !isAdditive(agg)) handleAggChange('SUM');
+    };
 
-        const sql = `
-            SELECT 
-                "${dimension}" as name, 
-                CAST(${expression} AS DOUBLE) as value 
-            FROM '${fileName}' 
-            GROUP BY "${dimension}" 
-            ORDER BY value DESC 
-            LIMIT ${limit}
-        `;
-        
-        onRunQuery(sql);
+    const handleCalculate = () => {
+        if (!dimension || !isComplete) return;
+        onCalculate({ dimension, metric: needsMetric(agg) ? metric : undefined, agg, chartType });
     };
 
     return (
@@ -84,7 +54,7 @@ export const QueryBuilder = ({ fileName, columns, onRunQuery, onChartTypeChange,
                     
                     <FormControl w="160px">
                         <FormLabel fontSize="xs" color="gray.400">Tipo de Gráfico</FormLabel>
-                        <Select value={chartType} onChange={(e) => setChartType(e.target.value as ChartType)}>
+                        <Select value={chartType} onChange={(e) => handleChartTypeChange(e.target.value as ChartType)}>
                             <option value="bar">📊 Barras</option>
                             <option value="line">📈 Líneas</option>
                             <option value="area">🗻 Área</option>
@@ -94,34 +64,35 @@ export const QueryBuilder = ({ fileName, columns, onRunQuery, onChartTypeChange,
 
                     <FormControl w="200px">
                         <FormLabel fontSize="xs" color="gray.400">Agrupar por (X)</FormLabel>
-                        <Select placeholder="Categoría..." value={dimension} onChange={(e) => setDimension(e.target.value)}>
-                            {dimCols.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+                        <Select placeholder="Categoría..." value={dimensionName} onChange={(e) => setDimensionName(e.target.value)}>
+                            {columns.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
                         </Select>
                     </FormControl>
 
                     <FormControl w="180px">
                         <FormLabel fontSize="xs" color="gray.400">Métrica / Operación</FormLabel>
-                        <Select value={agg} onChange={(e) => setAgg(e.target.value)}>
-                            <option value="SUM">Suma Total</option>
-                            <option value="AVG">Promedio</option>
-                            <option value="COUNT">Conteo (Filas)</option>
-                            <option value="COUNT_DISTINCT">Conteo Único (Distinct)</option>
-                            <option value="MIN">Mínimo</option>
-                            <option value="MAX">Máximo</option>
-                            <option value="MEDIAN">Mediana (Estadística)</option>
-                            <option value="STDDEV">Desviación Estándar</option>
-                            <option value="VARIANCE">Varianza</option>
+                        <Select value={agg} onChange={(e) => handleAggChange(e.target.value as Aggregation)}>
+                            {(Object.keys(AGGREGATIONS) as Aggregation[]).map(key => (
+                                <option key={key} value={key} disabled={chartType === 'pie' && !isAdditive(key)}>
+                                    {AGGREGATIONS[key]}
+                                </option>
+                            ))}
                         </Select>
                     </FormControl>
 
                     <FormControl w="200px">
                         <FormLabel fontSize="xs" color="gray.400">Columna de Valor (Y)</FormLabel>
-                        <Select placeholder="Numérico..." value={metric} onChange={(e) => setMetric(e.target.value)}>
-                            {numericCols.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+                        <Select
+                            placeholder={needsMetric(agg) ? 'Columna...' : 'No hace falta'}
+                            value={metric}
+                            onChange={(e) => setMetric(e.target.value)}
+                            isDisabled={!needsMetric(agg)}
+                        >
+                            {metricCols.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
                         </Select>
                     </FormControl>
 
-                    <Button colorScheme="teal" onClick={handleGenerate} isLoading={isLoading} isDisabled={!dimension || !metric}>
+                    <Button colorScheme="teal" onClick={handleCalculate} isLoading={isLoading} isDisabled={!isComplete}>
                         Calcular
                     </Button>
                 </HStack>
